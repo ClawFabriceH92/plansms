@@ -4,8 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import com.fabrice.plansms.data.AppDatabase
-import com.fabrice.plansms.data.SendLog
-import com.fabrice.plansms.data.SmsStatus
+import com.fabrice.plansms.data.RepeatRule
 import com.fabrice.plansms.logic.SmsRules
 import com.fabrice.plansms.util.AppLogger
 import kotlinx.coroutines.CoroutineScope
@@ -14,8 +13,11 @@ import kotlinx.coroutines.launch
 
 /**
  * Au démarrage du téléphone (ou après mise à jour de l'app) :
- * 1. Rattrapage : les messages dont l'heure est passée sont envoyés immédiatement (log RATTRAPAGE).
- * 2. Re-planification de tous les messages SCHEDULED.
+ * 1. Rattrapage : les one-shot dont l'heure est passée sont confiés à
+ *    [SendSmsWorker] avec le drapeau `catchUp` — même moteur que l'envoi normal,
+ *    donc mêmes règles (groupe, variables, canal, plage interdite, journal).
+ * 2. Re-planification de tous les messages SCHEDULED, avec persistance de la
+ *    prochaine occurrence.
  */
 class BootReceiver : BroadcastReceiver() {
 
@@ -24,46 +26,49 @@ class BootReceiver : BroadcastReceiver() {
         if (action != Intent.ACTION_BOOT_COMPLETED && action != Intent.ACTION_MY_PACKAGE_REPLACED) return
         AppLogger.i("BootReceiver", "Démarrage reçu : $action")
 
+        // goAsync : le processus peut être tué dès le retour de onReceive, ce qui
+        // tronquait le rattrapage et la replanification sans trace.
+        val pending = goAsync()
         val scope = CoroutineScope(Dispatchers.IO)
         scope.launch {
-            val db = AppDatabase.get(context)
-            val messages = db.scheduledMessageDao().getScheduled()
-            val now = System.currentTimeMillis()
-            var caughtUp = 0
-            var rescheduled = 0
-
-            for (msg in messages) {
-                val next = SmsRules.nextOccurrence(msg, now)
-                if (msg.repeatRule == com.fabrice.plansms.data.RepeatRule.ONCE && next == null) {
-                    // One-shot expiré pendant l'extinction : ENVOI de rattrapage immédiat
-                    val error = SmsSender.send(context, msg.phone, msg.text)
-                    if (error == null) {
-                        db.scheduledMessageDao().update(msg.copy(status = SmsStatus.SENT))
-                        db.sendLogDao().insert(
-                            SendLog(scheduledId = msg.id, phone = msg.phone, textPreview = msg.text.take(80), status = "RATTRAPAGE", sentAt = now)
-                        )
-                        caughtUp++
-                    } else {
-                        db.scheduledMessageDao().update(msg.copy(status = SmsStatus.FAILED, lastError = error))
-                        db.sendLogDao().insert(
-                            SendLog(scheduledId = msg.id, phone = msg.phone, textPreview = msg.text.take(80), status = "FAILED", error = error, sentAt = now)
-                        )
-                    }
-                } else if (next != null) {
-                    val target = SmsRules.applyNoSendRange(next, msg, now)
-                    SmsScheduler.schedule(context, msg.copy(targetDate = target), target)
-                    rescheduled++
-                }
-            }
-            AppLogger.i("BootReceiver", "Rattrapage : $caughtUp envoyé(s), $rescheduled replanifié(s)")
-
-            // Relais SMS : la file d'attente survit au redémarrage, on la reprend
-            // et on réarme le réveil du prochain créneau.
             try {
-                com.fabrice.plansms.relay.SmsRelay.flush(context)
-                com.fabrice.plansms.relay.SmsRelay.scheduleDailyDigest(context)
+                val db = AppDatabase.get(context)
+                val messages = db.scheduledMessageDao().getScheduled()
+                val now = System.currentTimeMillis()
+                var caughtUp = 0
+                var rescheduled = 0
+
+                for (msg in messages) {
+                    val next = SmsRules.nextOccurrence(msg, now)
+                    if (next != null) {
+                        val target = SmsRules.applyNoSendRange(next, msg, now)
+                        // Persister la cible : sinon l'accueil garde la date de
+                        // création et le tri par targetDate reste faux.
+                        db.scheduledMessageDao().update(msg.copy(targetDate = target))
+                        SmsScheduler.schedule(context, msg.copy(targetDate = target), target)
+                        rescheduled++
+                    } else if (msg.repeatRule == RepeatRule.ONCE) {
+                        // One-shot expiré pendant l'extinction : envoi de rattrapage
+                        // par le worker, jamais directement (il gère les groupes,
+                        // les variables {{…}}, le canal WhatsApp et la plage).
+                        SmsScheduler.schedule(context, msg, now, catchUp = true)
+                        caughtUp++
+                    }
+                }
+                AppLogger.i("BootReceiver", "Rattrapage : $caughtUp confié(s) au worker, $rescheduled replanifié(s)")
+
+                // Relais SMS : la file d'attente survit au redémarrage, on la reprend
+                // et on réarme le réveil du prochain créneau.
+                try {
+                    com.fabrice.plansms.relay.SmsRelay.flush(context)
+                    com.fabrice.plansms.relay.SmsRelay.scheduleDailyDigest(context)
+                } catch (e: Exception) {
+                    AppLogger.e("BootReceiver", "Reprise du relais SMS impossible", e)
+                }
             } catch (e: Exception) {
-                AppLogger.e("BootReceiver", "Reprise du relais SMS impossible", e)
+                AppLogger.e("BootReceiver", "Rattrapage impossible", e)
+            } finally {
+                pending.finish()
             }
         }
 

@@ -20,12 +20,18 @@ object SmsScheduler {
     fun uniqueWorkName(id: Long) = "send_sms_$id"
 
     /** Planifie l'envoi d'un message à l'instant donné (epoch millis). */
-    fun schedule(context: Context, msg: ScheduledMessage, at: Long) {
+    fun schedule(context: Context, msg: ScheduledMessage, at: Long, catchUp: Boolean = false) {
         val delay = (at - System.currentTimeMillis()).coerceAtLeast(0L)
 
+        val data = androidx.work.Data.Builder()
+            .putLong(SendSmsWorker.KEY_SCHEDULED_ID, msg.id)
+            .putBoolean(SendSmsWorker.KEY_CATCH_UP, catchUp)
+            .build()
         val request = OneTimeWorkRequestBuilder<SendSmsWorker>()
             .setInitialDelay(delay, TimeUnit.MILLISECONDS)
-            .setInputData(androidx.work.Data.Builder().putLong("scheduledId", msg.id).build())
+            // Reprises gérées par Result.retry() dans le worker (30 s, 60 s…).
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
+            .setInputData(data)
             .build()
         WorkManager.getInstance(context).enqueueUniqueWork(uniqueWorkName(msg.id), ExistingWorkPolicy.REPLACE, request)
 
@@ -42,16 +48,6 @@ object SmsScheduler {
             // Permission SCHEDULE_EXACT_ALARM absente → fallback inexact
             am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
         }
-    }
-
-    /** Nouvelle tentative d'envoi après échec : 60 s * tentative. */
-    fun scheduleRetry(context: Context, msg: ScheduledMessage, attempt: Int) {
-        val request = OneTimeWorkRequestBuilder<SendSmsWorker>()
-            .setInitialDelay(60L * attempt, TimeUnit.SECONDS)
-            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
-            .setInputData(androidx.work.Data.Builder().putLong("scheduledId", msg.id).build())
-            .build()
-        WorkManager.getInstance(context).enqueueUniqueWork(uniqueWorkName(msg.id), ExistingWorkPolicy.REPLACE, request)
     }
 
     fun cancel(context: Context, id: Long) {

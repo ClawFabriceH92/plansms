@@ -77,6 +77,10 @@
         </receiver>
 
         <receiver
+            android:name=".scheduler.AlarmReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name=".scheduler.RdvReminderReceiver"
             android:exported="false" />
 
