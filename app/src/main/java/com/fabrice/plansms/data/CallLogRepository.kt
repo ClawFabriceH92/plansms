@@ -134,13 +134,7 @@ object CallLogRepository {
      * Forme canonique : les numéros français en 0X XX XX XX XX, les étrangers en +NN…
      * Permet de regrouper 06…, +336… et 00336… sous la même clé.
      */
-    fun normalize(number: String): String {
-        var digits = number.filter { it.isDigit() || it == '+' }
-        if (digits.startsWith("0033")) digits = "+33" + digits.drop(4)
-        if (digits.startsWith("00") && digits.length > 4) digits = "+" + digits.drop(2)
-        if (digits.startsWith("+33")) digits = "0" + digits.drop(3)
-        return digits
-    }
+    fun normalize(number: String): String = com.fabrice.plansms.logic.PhoneNumber.canonical(number)
 
     /** Nature d'un numéro, pour savoir s'il peut recevoir un SMS. */
     enum class NumberKind { MOBILE_FR, FOREIGN, LANDLINE_FR, SERVICE }
