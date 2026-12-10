@@ -131,7 +131,10 @@ fun AgendaPickerDialog(
                                 val contact = mapped[e.id]
                                 Card(
                                     onClick = {
-                                        val phone = contact?.first ?: (e.attendees.firstOrNull() ?: "")
+                                        // Jamais l'email du participant dans le champ
+                                        // téléphone : un « SMS » programmé vers
+                                        // jean.dupont@exemple.fr échouait à l'heure dite.
+                                        val phone = contact?.first ?: ""
                                         val name = contact?.second ?: ""
                                         onSelect(
                                             AgendaSelection(

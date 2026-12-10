@@ -66,5 +66,5 @@ internal fun relayForegroundInfo(context: Context): ForegroundInfo {
         .setContentText("Transfert en cours…")
         .setOngoing(true)
         .build()
-    return ForegroundInfo(4210, notification)
+    return ForegroundInfo(com.fabrice.plansms.util.NotificationIds.RELAY_FOREGROUND, notification)
 }

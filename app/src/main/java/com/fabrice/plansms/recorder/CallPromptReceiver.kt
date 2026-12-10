@@ -21,7 +21,7 @@ class CallPromptReceiver : BroadcastReceiver() {
 
     companion object {
         const val CHANNEL_ID = "plansms_call_prompt"
-        private const val NOTIF_ID = 4211
+        private const val NOTIF_ID = com.fabrice.plansms.util.NotificationIds.CALL_PROMPT
 
         // État de l'appel entrant en cours, pour le répondeur SMS : le broadcast
         // arrive plusieurs fois (avec puis sans numéro), on recolle la séquence
