@@ -195,7 +195,9 @@ fun ConfirmRdvScreen(
                 val recipients = rdvList.mapNotNull { r ->
                     when {
                         r.phone.isNotEmpty() && r.event.id !in excluded ->
-                            Triple(r.phone, r.contactName, r.event.start)
+                            // Meilleur libellé disponible : sans nom de contact, le nom
+                            // du participant au calendrier évite « Bonjour , ».
+                            Triple(r.phone, r.contactName.ifBlank { r.attendeeName }, r.event.start)
                         r.event.id in chosen ->
                             chosen[r.event.id]?.let { (phone, name) -> Triple(phone, name, r.event.start) }
                         else -> null

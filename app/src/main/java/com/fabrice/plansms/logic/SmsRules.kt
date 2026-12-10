@@ -120,11 +120,24 @@ object SmsRules {
             cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE))
         val weekday = java.text.SimpleDateFormat("EEEE", Locale.FRANCE)
             .format(java.util.Date(dateMillis))
-        out = out.replace("{{prenom}}", first)
-        out = out.replace("{{nom}}", contactName)
+        out = replaceName(out, "{{prenom}}", first)
+        out = replaceName(out, "{{nom}}", contactName.trim())
         out = out.replace("{{jour}}", weekday)
         out = out.replace("{{date}}", d)
         out = out.replace("{{heure}}", h)
         return out
+    }
+
+    /**
+     * Remplace un nom, ou retire proprement le placeholder quand le nom est
+     * inconnu : « Bonjour {{prenom}}, » doit devenir « Bonjour, » et non
+     * « Bonjour , » (numéro issu du calendrier sans contact associé).
+     */
+    private fun replaceName(template: String, placeholder: String, value: String): String {
+        if (value.isNotEmpty()) return template.replace(placeholder, value)
+        val escaped = Regex.escape(placeholder)
+        return template
+            .replace(Regex("\\s*$escaped\\s*,"), ",")
+            .replace(Regex("\\s*$escaped"), "")
     }
 }
