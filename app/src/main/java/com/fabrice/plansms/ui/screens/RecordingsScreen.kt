@@ -125,19 +125,25 @@ private fun RecordingsLockPanel(onUnlocked: () -> Unit, modifier: Modifier = Mod
                             lockError = ""
                             onUnlocked()
                         } else {
-                            lockError = "PIN incorrect"
+                            val lock = PinManager.lockRemainingMs(context)
+                            lockError = if (lock > 0) {
+                                "Trop de tentatives — réessaie dans ${(lock / 1000) + 1} s"
+                            } else {
+                                "PIN incorrect"
+                            }
                         }
                         pinInput = ""
                     }
                 },
+                enabled = PinManager.isPinSet(context),
                 label = { Text("PIN de l'app (4 chiffres)") },
                 singleLine = true,
                 visualTransformation = PasswordVisualTransformation(),
                 modifier = Modifier.fillMaxWidth()
         )
-        if (!PinManager.isEnabled(context)) {
+        if (!PinManager.isPinSet(context)) {
                 Text(
-                    "Aucun PIN défini : le PIN par défaut est 0000. Configure-le dans Réglages → Sécurité.",
+                    "Aucun PIN défini : le déverrouillage par PIN est indisponible. Configure-le dans Réglages → Sécurité (aucun code par défaut).",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
