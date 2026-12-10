@@ -26,11 +26,9 @@ object RelayDedup {
                 sameBody(body, seen.body)
         }
 
-    /** Même correspondant : 9 derniers chiffres, ou nom identique s'il n'y a pas de numéro. */
+    /** Même correspondant : même numéro normalisé, ou nom identique s'il n'y a pas de numéro. */
     fun sameSender(a: String, b: String): Boolean {
-        val x = a.filter { it.isDigit() }.takeLast(9)
-        val y = b.filter { it.isDigit() }.takeLast(9)
-        if (x.length >= 9 && y.length >= 9) return x == y
+        if (com.fabrice.plansms.logic.PhoneNumber.same(a, b)) return true
         return a.trim().equals(b.trim(), ignoreCase = true)
     }
 

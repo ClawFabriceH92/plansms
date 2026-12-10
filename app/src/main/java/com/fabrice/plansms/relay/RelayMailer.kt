@@ -40,6 +40,10 @@ object RelayMailer {
                 put("mail.smtp.auth", "true")
                 put("mail.smtp.connectiontimeout", "20000")
                 put("mail.smtp.timeout", "40000")
+                // JavaMail ne vérifie pas le nom du certificat par défaut : sans
+                // cette propriété, un serveur MITM avec un certificat valide pour
+                // un autre domaine pouvait récolter les identifiants SMTP.
+                put("mail.smtp.ssl.checkserveridentity", "true")
                 if (StoragePrefs.mailStartTls(context)) {
                     put("mail.smtp.starttls.enable", "true")
                 } else {

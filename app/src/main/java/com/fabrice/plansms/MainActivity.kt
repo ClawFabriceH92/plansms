@@ -52,6 +52,16 @@ class MainActivity : ComponentActivity() {
         importSharedAudio(intent)
     }
 
+    /**
+     * Re-verrouille dès que l'app passe en arrière-plan : sans cela le PIN ne
+     * protégeait qu'au premier lancement d'un processus, et le contenu restait
+     * lisible indéfiniment (y compris en aperçu des applications récentes).
+     */
+    override fun onStop() {
+        super.onStop()
+        vm.lock()
+    }
+
     /** Un message vocal (ou tout audio) partagé depuis une autre app arrive ici. */
     private fun importSharedAudio(intent: android.content.Intent?) {
         if (intent?.action != android.content.Intent.ACTION_SEND) return

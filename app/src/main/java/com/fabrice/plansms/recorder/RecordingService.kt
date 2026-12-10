@@ -44,7 +44,7 @@ class RecordingService : Service() {
         const val EXTRA_LABEL = "extra_label"
         const val EXTRA_PHONE = "extra_phone"
         const val CHANNEL_ID = "plansms_recording"
-        private const val NOTIF_ID = 4210
+        private const val NOTIF_ID = com.fabrice.plansms.util.NotificationIds.RECORDING_SERVICE
 
         /** Dossier des enregistrements (privé à l'app, visible dans Android/data). */
         fun recordingsDir(context: Context): File {

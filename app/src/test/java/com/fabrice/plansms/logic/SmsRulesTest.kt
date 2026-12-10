@@ -175,4 +175,20 @@ class SmsRulesTest {
         )
         assertEquals("RDV mercredi 02/09/2026 à 14:30 avec Fabrice", out)
     }
+
+    @Test
+    fun `prenom inconnu ne laisse ni trou ni virgule orpheline`() {
+        val rdv = cal(2026, 9, 2, 14, 30)
+        val out = SmsRules.resolveTemplate(
+            "Bonjour {{prenom}}, confirmation de notre rendez-vous du {{date}}.", "", rdv
+        )
+        assertEquals("Bonjour, confirmation de notre rendez-vous du 02/09/2026.", out)
+        assertFalse(out.contains("{{"))
+    }
+
+    @Test
+    fun `nom inconnu retire le placeholder`() {
+        val out = SmsRules.resolveTemplate("Merci {{nom}} !", "", cal(2026, 9, 2, 14, 30))
+        assertEquals("Merci !", out)
+    }
 }

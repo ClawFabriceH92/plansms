@@ -123,23 +123,20 @@ fun DiagnosticScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
             modifier = Modifier.fillMaxWidth()
         ) { Text(if (running) "Analyse en cours…" else "Analyser ce numéro") }
 
-        val voicemailLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
-            androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
-        ) {
-            scope.launch {
-                val result = withContext(Dispatchers.IO) {
-                    com.fabrice.plansms.data.VoicemailProbe.report(context)
-                }
-                report = result
-                running = false
-            }
-        }
-
         OutlinedButton(
             onClick = {
                 running = true
                 report = ""
-                voicemailLauncher.launch("com.android.voicemail.permission.ADD_VOICEMAIL")
+                // Le rapport s'appuie sur READ_CALL_LOG ; ADD_VOICEMAIL est une
+                // permission signature|privileged qu'une app tierce ne peut pas
+                // obtenir : la demander à l'exécution échouait toujours.
+                scope.launch {
+                    val result = withContext(Dispatchers.IO) {
+                        com.fabrice.plansms.data.VoicemailProbe.report(context)
+                    }
+                    report = result
+                    running = false
+                }
             },
             enabled = !running,
             modifier = Modifier.fillMaxWidth()

@@ -1,4 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  Surface exposée au FileProvider, réduite aux deux usages réels : l'APK de
+  mise à jour et le dossier des enregistrements. Exposer toute la racine
+  getExternalFilesDir() (ancienne valeur « . ») ouvrait aussi tout autre
+  fichier du répertoire privé à une app tierce recevant une URI.
+-->
 <paths>
-    <external-files-path name="updates" path="." />
+    <external-files-path name="updates" path="plansms-update.apk" />
+    <external-files-path name="recordings" path="Music/enregistrements/" />
+    <files-path name="recordings_fallback" path="enregistrements/" />
 </paths>

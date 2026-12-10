@@ -58,7 +58,14 @@ class PlanSmsViewModel(app: Application) : AndroidViewModel(app) {
 
     private val repo = SmsRepository(app)
 
-    private val _state = MutableStateFlow(PlanSmsUiState())
+    // Lu de façon synchrone dans le constructeur : l'état verrouillé doit être
+    // connu avant la première composition, sinon la liste des messages et les
+    // numéros s'affichaient une ou plusieurs frames avant l'écran PIN.
+    private val pinEnabledAtStart: Boolean = com.fabrice.plansms.security.PinManager.isEnabled(app)
+
+    private val _state = MutableStateFlow(
+        PlanSmsUiState(pinEnabled = pinEnabledAtStart, locked = pinEnabledAtStart)
+    )
     val state: StateFlow<PlanSmsUiState> = _state.asStateFlow()
 
     init {
@@ -98,12 +105,6 @@ class PlanSmsViewModel(app: Application) : AndroidViewModel(app) {
             repo.observeRecordings().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList()).collect {
                 _state.value = _state.value.copy(recordings = it)
             }
-        }
-        viewModelScope.launch {
-            _state.value = _state.value.copy(
-                pinEnabled = com.fabrice.plansms.security.PinManager.isEnabled(app),
-                locked = com.fabrice.plansms.security.PinManager.isEnabled(app)
-            )
         }
     }
 

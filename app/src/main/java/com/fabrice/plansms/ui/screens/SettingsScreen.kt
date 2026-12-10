@@ -757,9 +757,18 @@ fun SettingsScreen(
                             style = MaterialTheme.typography.bodyMedium
                         )
                     }
-                    Switch(checked = lockAudio, onCheckedChange = {
-                        lockAudio = it
-                        com.fabrice.plansms.recorder.RecorderPrefs.setLockRecordings(context, it)
+                    Switch(checked = lockAudio, onCheckedChange = { on ->
+                        // Sans empreinte ni PIN, le verrou n'aurait aucune clé
+                        // (l'ancien repli sur 0000 rendait l'onglet lisible par
+                        // n'importe qui) : on refuse l'activation.
+                        if (on && !com.fabrice.plansms.security.BiometricAuth.isAvailable(context) &&
+                            !com.fabrice.plansms.security.PinManager.isEnabled(context)
+                        ) {
+                            message = "Définis d'abord un PIN (ou une empreinte) : sans clé, protéger l'onglet Audio serait inutile."
+                        } else {
+                            lockAudio = on
+                            com.fabrice.plansms.recorder.RecorderPrefs.setLockRecordings(context, on)
+                        }
                     })
                 }
                 if (lockAudio &&

@@ -7,6 +7,7 @@ import android.telephony.SmsMessage
 import android.telephony.TelephonyManager
 import com.fabrice.plansms.data.AppDatabase
 import com.fabrice.plansms.data.AutoReplyRule
+import com.fabrice.plansms.logic.PhoneNumber
 import com.fabrice.plansms.logic.SmsRules
 import com.fabrice.plansms.util.AppLogger
 import kotlinx.coroutines.CoroutineScope
@@ -84,10 +85,13 @@ class SmsReceiver : BroadcastReceiver() {
             if (sender.replace(Regex("[^0-9]"), "").length <= 5) return@launch
 
             val now = System.currentTimeMillis()
+            // Clé de rapprochement (9 derniers chiffres) : le même correspondant
+            // ne doit pas contourner l'anti-boucle en changeant de format.
+            val replyKey = PhoneNumber.matchKey(sender)
             synchronized(recentReplies) {
-                val last = recentReplies[sender]
+                val last = recentReplies[replyKey]
                 if (last != null && now - last < MIN_REPLY_INTERVAL) return@launch
-                recentReplies[sender] = now
+                recentReplies[replyKey] = now
                 if (recentReplies.size > 200) recentReplies.clear()
             }
 
@@ -116,11 +120,11 @@ class SmsReceiver : BroadcastReceiver() {
 
     private fun shouldReply(rule: AutoReplyRule, sender: String): Boolean {
         val numbers = rule.numbers.split(",").map { it.trim() }.filter { it.isNotEmpty() }
-        val isListed = numbers.any { normalize(it) == normalize(sender) }
+        // Même normalisation que le journal d'appels et le relais : sans elle,
+        // un numéro saisi en 06… ne correspondait pas au +33… reçu.
+        val isListed = numbers.any { PhoneNumber.same(it, sender) }
         return if (rule.mode == "ONLY") isListed else !isListed
     }
-
-    private fun normalize(s: String): String = s.replace(Regex("[^0-9+]"), "")
 
     private fun isInCall(context: Context): Boolean {
         return try {

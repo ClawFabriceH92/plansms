@@ -217,6 +217,10 @@ private fun RelayReliabilityCard() {
     var rcs by remember { mutableStateOf(RelayPrefs.relayRcs(context)) }
     var digest by remember { mutableStateOf(RelayPrefs.dailyDigest(context)) }
     val listenerOn = com.fabrice.plansms.notif.MessageNotificationListener.isEnabled(context)
+    // La capture (NotifPrefs) et le relais RCS (RelayPrefs) sont deux réglages
+    // distincts : capture désactivée, le relais RCS n'a rien à relayer et
+    // l'écran affichait pourtant « captés via les notifications ».
+    val captureOn = com.fabrice.plansms.notif.NotifPrefs.captureEnabled(context)
 
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Column(Modifier.padding(14.dp)) {
@@ -260,10 +264,11 @@ private fun RelayReliabilityCard() {
                     Text("Relayer aussi les messages RCS", style = MaterialTheme.typography.bodyLarge)
                     Text(
                         if (!rcs) "Désactivé"
+                        else if (!captureOn) "⚠️ Capture des notifications désactivée (Réglages → Messages RCS / chat) : rien ne sera relayé."
                         else if (listenerOn) "Captés via les notifications — dédoublonnés des vrais SMS."
                         else "⚠️ Accès aux notifications non activé (Réglages → Messages RCS / chat).",
                         style = MaterialTheme.typography.bodySmall,
-                        color = if (rcs && !listenerOn) MaterialTheme.colorScheme.error
+                        color = if (rcs && (!listenerOn || !captureOn)) MaterialTheme.colorScheme.error
                         else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }

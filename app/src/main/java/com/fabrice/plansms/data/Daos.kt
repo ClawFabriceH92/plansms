@@ -56,6 +56,15 @@ interface SendLogDao {
 
     @Query("DELETE FROM send_logs")
     suspend fun clear()
+
+    /**
+     * Destinataires déjà servis pour une occurrence donnée : les logs écrits
+     * depuis l'heure cible du message. Sert à ne pas renvoyer un SMS à un
+     * destinataire d'un groupe qui l'a déjà reçu lors d'une tentative
+     * précédente (facturation en double).
+     */
+    @Query("SELECT phone FROM send_logs WHERE scheduledId = :scheduledId AND sentAt >= :since AND status IN ('SENT','WHATSAPP','RATTRAPAGE')")
+    suspend fun phonesServedSince(scheduledId: Long, since: Long): List<String>
 }
 
 @Dao
