@@ -131,13 +131,19 @@ object SmsRelay {
      */
     private suspend fun forward(context: Context, item: RelayItem): Long {
         val dao = AppDatabase.get(context).relayItemDao()
-        val numbers = RelayPrefs.numbers(context).filterNot { same(it, item.sender) }
+        // Ne pas réexpédier à un destinataire déjà servi lors d'une tentative
+        // précédente : un seul numéro invalide suffisait sinon à renvoyer, et
+        // facturer, le message à tous les autres à chaque reprise.
+        val numbers = RelayPrefs.numbers(context)
+            .filterNot { same(it, item.sender) }
+            .filterNot { RelayProgress.isServed(item.detail, it) }
         val emails = RelayPrefs.emails(context)
+            .filterNot { RelayProgress.isServed(item.detail, it) }
         val tag = if (item.origin == "RCS") " (RCS)" else ""
         val text = "De ${item.sender}$tag : ${item.body}"
         val now = System.currentTimeMillis()
 
-        val done = mutableListOf<String>()
+        val done = RelayProgress.delivered(item.detail).toMutableList()
         val failed = mutableListOf<String>()
 
         for (number in numbers) {
@@ -151,14 +157,7 @@ object SmsRelay {
 
         val attempts = item.attempts + 1
         val maxAttempts = RelayPrefs.maxAttempts(context)
-        val detail = buildString {
-            if (done.isNotEmpty()) append("Envoyé : ").append(done.joinToString(", "))
-            if (failed.isNotEmpty()) {
-                if (isNotEmpty()) append(" · ")
-                append("Échec : ").append(failed.joinToString(", "))
-            }
-            if (isEmpty()) append("Aucun destinataire")
-        }
+        val detail = RelayProgress.compose(done, failed)
 
         val status = when {
             failed.isEmpty() -> RelayStatus.SENT
@@ -312,7 +311,7 @@ object SmsRelay {
                 )
             }
             nm.notify(
-                4201,
+                com.fabrice.plansms.util.NotificationIds.RELAY_DIGEST,
                 NotificationCompat.Builder(context, CHANNEL)
                     .setSmallIcon(android.R.drawable.stat_notify_chat)
                     .setContentTitle(title)
@@ -350,12 +349,8 @@ object SmsRelay {
         return RelayPrefs.numbers(context).any { same(it, sender) }
     }
 
-    /** Deux numéros désignent-ils le même correspondant ? (9 derniers chiffres) */
-    private fun same(a: String, b: String): Boolean {
-        val x = a.filter { it.isDigit() }.takeLast(9)
-        val y = b.filter { it.isDigit() }.takeLast(9)
-        return x.isNotEmpty() && x == y
-    }
+    /** Deux numéros désignent-ils le même correspondant ? */
+    private fun same(a: String, b: String): Boolean = com.fabrice.plansms.logic.PhoneNumber.same(a, b)
 
     private fun notifyFailure(context: Context, sender: String, detail: String) {
         try {
@@ -370,7 +365,7 @@ object SmsRelay {
                 android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT
             )
             nm.notify(
-                4200,
+                com.fabrice.plansms.util.NotificationIds.RELAY_FAILURE,
                 NotificationCompat.Builder(context, CHANNEL)
                     .setSmallIcon(android.R.drawable.stat_notify_error)
                     .setContentTitle("Relais SMS : transfert en échec")
