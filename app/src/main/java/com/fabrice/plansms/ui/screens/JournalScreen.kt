@@ -707,9 +707,14 @@ private fun LogCard(log: SendLog) {
     val (label, color) = when (log.status) {
         "SENT" -> "Envoyé" to Success
         "RATTRAPAGE" -> "Rattrapage" to MaterialTheme.colorScheme.secondary
+        // Un envoi WhatsApp réussi (notification ouverte, envoi manuel final)
+        // n'est pas un échec : il s'affichait en rouge, ce qui poussait à
+        // relancer et à dupliquer l'envoi.
+        "WHATSAPP" -> "WhatsApp (semi-auto)" to MaterialTheme.colorScheme.secondary
+        "FAILED" -> "Échec" to Danger
         "BLOCKED" -> "Appel bloqué" to MaterialTheme.colorScheme.tertiary
         "BLOCKED_SMS" -> "SMS bloqué" to MaterialTheme.colorScheme.tertiary
-        else -> "Échec" to Danger
+        else -> "Inconnu (${log.status})" to MaterialTheme.colorScheme.onSurfaceVariant
     }
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
