@@ -137,6 +137,9 @@ object RecordingExporter {
                 put("mail.smtp.auth", "true")
                 put("mail.smtp.connectiontimeout", "20000")
                 put("mail.smtp.timeout", "40000")
+                // Vérifie que le certificat présenté correspond bien au nom du
+                // serveur configuré (défaut JavaMail : non).
+                put("mail.smtp.ssl.checkserveridentity", "true")
                 if (startTls) {
                     put("mail.smtp.starttls.enable", "true")
                 } else {
@@ -159,12 +162,15 @@ object RecordingExporter {
                     javax.mail.Message.RecipientType.TO,
                     javax.mail.internet.InternetAddress.parse(to)
                 )
-                subject = "PlanSMS — enregistrement" + if (label.isNotBlank()) " : $label" else ""
+                // Charset explicite : sans lui, un libellé accentué partait en
+                // mojibake ou en =?UTF-8? selon le serveur.
+                setSubject("PlanSMS — enregistrement" + if (label.isNotBlank()) " : $label" else "", "UTF-8")
             }
             val body = javax.mail.internet.MimeBodyPart().apply {
                 setText(
                     "Enregistrement audio joint (" + (file.length() / 1024) + " Ko).\n" +
-                        "Envoyé automatiquement par PlanSMS."
+                        "Envoyé automatiquement par PlanSMS.",
+                    "UTF-8"
                 )
             }
             val attachment = javax.mail.internet.MimeBodyPart().apply { attachFile(file) }

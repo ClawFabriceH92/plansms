@@ -12,8 +12,6 @@
     <uses-permission android:name="android.permission.WRITE_CONTACTS" />
     <!-- Journal d'appels : envoi de SMS groupé aux numéros qui ont appelé (lecture seule) -->
     <uses-permission android:name="android.permission.READ_CALL_LOG" />
-    <!-- Sonde de la messagerie vocale visuelle (l'audio reste protégé par READ_VOICEMAIL) -->
-    <uses-permission android:name="com.android.voicemail.permission.ADD_VOICEMAIL" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
@@ -38,7 +36,7 @@
 
     <application
         android:name=".PlanSmsApp"
-        android:allowBackup="true"
+        android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="true"
