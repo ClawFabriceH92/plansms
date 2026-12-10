@@ -13,8 +13,8 @@ android {
         applicationId = "com.fabrice.plansms"
         minSdk = 29
         targetSdk = 35
-        versionCode = 39
-        versionName = "0.17.0"
+        versionCode = 40
+         = "0.17.1"
     }
 
     // Signature CI : la release est signée avec le keystore fourni via variables
